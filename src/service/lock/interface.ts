@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { PartnerView, TransitionActor } from '../partner/interface.js';
-import type { assignRecruiterSchema, placementSchema } from './schema.js';
+import type { assignRecruiterSchema, candidateUpdatesSchema, placementSchema, startDateDecisionSchema } from './schema.js';
 
 export enum LockState {
   Active = 'active',
@@ -19,7 +19,42 @@ export enum LockOrigin {
   Admin = 'admin',
 }
 
+export enum StartDateDecision {
+  Accept = 'accept',
+  Reject = 'reject',
+}
+
+export enum StartDateChangeSource {
+  Dashboard = 'dashboard',
+  Csv = 'csv',
+  CandidateRequest = 'candidate_request',
+}
+
+export enum StartDateNoticeOutcome {
+  Changed = 'changed',
+  RequestAccepted = 'request_accepted',
+  RequestRejected = 'request_rejected',
+}
+
+export enum CandidateUpdateOutcome {
+  Updated = 'updated',
+  Unchanged = 'unchanged',
+  InvalidCandidateId = 'invalid_candidate_id',
+  DuplicateInFile = 'duplicate_in_file',
+  NotYourCandidate = 'not_your_candidate',
+  LockEnded = 'lock_ended',
+  InvalidDate = 'invalid_date',
+  DateInPast = 'date_in_past',
+  NotPlaced = 'not_placed',
+  AlreadyJoined = 'already_joined',
+  HubTooLong = 'hub_too_long',
+}
+
 export type PlacementInput = z.infer<typeof placementSchema>;
+
+export type StartDateDecisionInput = z.infer<typeof startDateDecisionSchema>;
+
+export type CandidateUpdatesInput = z.infer<typeof candidateUpdatesSchema>;
 
 export type AssignRecruiterInput = z.infer<typeof assignRecruiterSchema>;
 
@@ -37,6 +72,7 @@ export interface LockRow {
   employer_name: string | null;
   aggregator_id: string | null;
   start_date: string | null;
+  requested_start_date: string | null;
   placement_recorded_at: string | null;
   created_at: string;
   updated_at: string;
@@ -65,6 +101,7 @@ export interface LockView {
   employerName?: string;
   aggregatorId?: string;
   startDate?: string;
+  requestedStartDate?: string;
   placementRecordedAt?: string;
 }
 
@@ -122,4 +159,38 @@ export interface RecruiterLockStats {
 
 export interface ExpiredLocksResult {
   deactivated: number;
+}
+
+export interface CandidateChange {
+  startDate?: string;
+  hubName?: string;
+}
+
+export interface CandidateChangeResult {
+  outcome: CandidateUpdateOutcome;
+  previousStartDate?: string;
+  startDate?: string;
+}
+
+export interface CandidateUpdateRowView {
+  rowNumber: number;
+  candidateId: string;
+  orientationDate: string;
+  hubName: string;
+  outcome: CandidateUpdateOutcome;
+  previousOrientationDate?: string;
+  newOrientationDate?: string;
+}
+
+export interface CandidateUpdateImportResult {
+  fileName: string;
+  counts: { rows: number; updated: number; unchanged: number; errors: number };
+  rows: CandidateUpdateRowView[];
+}
+
+export interface PartnerPlacementView {
+  startDate: string;
+  aggregatorName: string;
+  requestedStartDate?: string;
+  canRequestChange: boolean;
 }

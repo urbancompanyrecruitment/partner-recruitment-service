@@ -1,13 +1,13 @@
 export { HUB_NAME_MAX_LENGTH, PARTNER_SELECT, TRANSITION_REASON, VERIFIED_STATES } from './constant.js';
 export { CookingFrequency, PartnerCountry, PartnerStage, PartnerState, RecruitmentSource } from './interface.js';
 export type { PartnerListFilters, PartnerRow, PartnerView, SignUpResult, TransitionActor } from './interface.js';
+export { writeHub } from './hub.js';
 export { approveLead, syncLead } from './onboarding.js';
 export {
   findPartnerById,
   findPartnerIdByChecksum,
   findPartnersByIds,
   listPartners,
-  updateHub,
   updateSingaporePhone,
   updateVerificationDecision,
 } from './repository.js';

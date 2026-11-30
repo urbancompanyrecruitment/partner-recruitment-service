@@ -4,7 +4,9 @@ import { HTTP_STATUS } from '../../common/errors/constant.js';
 import { listAggregators } from '../aggregator/index.js';
 import { listRegisteredPartners, recruiterPartnerSchema, RecruitmentSource, signUp } from '../partner/index.js';
 import { requireRecruiter } from '../recruiter/index.js';
-import { placementSchema } from './schema.js';
+import { importCandidateUpdates } from './candidateUpdates.js';
+import { candidateUpdatesSchema, hubSchema, placementSchema, startDateDecisionSchema, startDateSchema } from './schema.js';
+import { changeCandidate, decideStartDateRequest } from './startDate.js';
 import { getLockedPartner, listAvailablePartners, listMyLocks, lockPartner, recordPlacement, releaseLock } from './usecases.js';
 
 const availableQuerySchema = z.object({ country: z.string().trim().optional() });
@@ -52,4 +54,24 @@ export const lockRoutes = async (app: FastifyInstance): Promise<void> => {
 
     return releaseLock(partnerId, request.actor, request.id);
   });
+
+  app.put('/recruiter/partners/:partnerId/start-date', async request => {
+    const { partnerId } = partnerParamsSchema.parse(request.params);
+
+    return changeCandidate(partnerId, request.actor, startDateSchema.parse(request.body), request.id);
+  });
+
+  app.put('/recruiter/partners/:partnerId/hub', async request => {
+    const { partnerId } = partnerParamsSchema.parse(request.params);
+
+    return changeCandidate(partnerId, request.actor, hubSchema.parse(request.body), request.id);
+  });
+
+  app.post('/recruiter/partners/:partnerId/start-date-request', async request => {
+    const { partnerId } = partnerParamsSchema.parse(request.params);
+
+    return decideStartDateRequest(partnerId, request.actor, startDateDecisionSchema.parse(request.body), request.id);
+  });
+
+  app.post('/recruiter/candidate-updates', async request => importCandidateUpdates(candidateUpdatesSchema.parse(request.body), request.actor, request.id));
 };

@@ -1,5 +1,6 @@
 import type { App } from '../src/buildApp.js';
 import { pool, query } from '../src/common/db/index.js';
+import { config } from '../src/common/config/index.js';
 import { AdminRole } from '../src/service/admin/index.js';
 import {
   addAggregator,
@@ -165,8 +166,8 @@ describe('admin', () => {
 
     const csv = await api(app, { method: 'GET', url: '/api/admin/partners/export.csv?cityKey=yangon', cookie: admin });
     expect(csv.headers['content-type']).toContain('text/csv');
-    expect(csv.body).toContain('"name","location","primary_mobile"');
-    expect(csv.body).toContain('"Test Partner","Bangkok, Others","+9598760001"');
+    expect(csv.body).toContain('"name","location","primary_mobile","category"');
+    expect(csv.body).toContain(`"Test Partner","Bangkok, Others","+9598760001","${config.opsLeadUpload.categoryKey}"`);
     expect(csv.body).not.toContain('+9598760000');
 
     const audits = await query(pool, "SELECT data FROM audit_logs WHERE action = 'partners.exported'");

@@ -102,3 +102,20 @@ export const deactivateExpiredLockRows = (db: Queryable, partnerId?: string): Pr
       ? [LockState.Inactive, InactiveReason.Expired, LockState.Active, partnerId]
       : [LockState.Inactive, InactiveReason.Expired, LockState.Active],
   );
+
+export const findPlacedLockForPartner = (db: Queryable, partnerId: string): Promise<LockRow | undefined> =>
+  queryOne<LockRow>(db, `${LOCK_SELECT} WHERE partner_id = ? AND inactive_reason = ?`, [partnerId, InactiveReason.Placed]);
+
+export const updateLockStartDate = (db: Queryable, lockId: string, startDate: string): Promise<ExecuteResult> =>
+  execute(
+    db,
+    'UPDATE recruiter_locks SET start_date = ?, requested_start_date = NULL, updated_at = LOCALTIMESTAMP(3) WHERE id = ? AND inactive_reason = ?',
+    [startDate, lockId, InactiveReason.Placed],
+  );
+
+export const updateRequestedStartDate = (db: Queryable, lockId: string, requestedStartDate: string | null): Promise<ExecuteResult> =>
+  execute(
+    db,
+    'UPDATE recruiter_locks SET requested_start_date = ?, updated_at = LOCALTIMESTAMP(3) WHERE id = ? AND inactive_reason = ?',
+    [requestedStartDate, lockId, InactiveReason.Placed],
+  );

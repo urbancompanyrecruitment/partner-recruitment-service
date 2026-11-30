@@ -64,6 +64,7 @@ export const toLockView = (row: LockRow): LockView => ({
   employerName: row.employer_name ?? undefined,
   aggregatorId: row.aggregator_id ?? undefined,
   startDate: row.start_date ?? undefined,
+  requestedStartDate: row.requested_start_date ?? undefined,
   placementRecordedAt: toOptionalIsoDateTime(row.placement_recorded_at),
 });
 
@@ -74,7 +75,7 @@ const toAdminLockView = (row: AdminLockRow): AdminLockView => ({
   recruiterCompany: row.recruiter_company,
 });
 
-const isLive = (lock: LockRow): boolean =>
+export const isLive = (lock: LockRow): boolean =>
   lock.state === LockState.Active && (!lock.lock_release_at || dayjs.utc(lock.lock_release_at).isAfter(dayjs()));
 
 const insertLockWithAudit = async (connection: DbConnection, request: LockRequest, requestId: string): Promise<string> => {

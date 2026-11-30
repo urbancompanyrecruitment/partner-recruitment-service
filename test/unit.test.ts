@@ -3,7 +3,7 @@ import { LOGIN_MAX_FAILURES } from '../src/common/auth/constant.js';
 import { toCsv, toPlainCsv } from '../src/common/csv.js';
 import { decryptPii, encryptPii, piiChecksum } from '../src/common/crypto/pii.js';
 import { isValidPhone, isValidSingaporePhone, normalisePhone } from '../src/common/phone/index.js';
-import { dayjs } from '../src/common/time.js';
+import { dayjs, isIsoDate, parseDateCell, toIsoDateTime } from '../src/common/time.js';
 import { citiesOf, generateSlots, slotIdOf, type SlotDefinitionRow } from '../src/service/interview/index.js';
 
 const definition = (id: string, country: string, cityKey: string, timeZone: string, startTime: string): SlotDefinitionRow =>
@@ -86,5 +86,25 @@ describe('csv', () => {
 
   it('writes a plain file without a byte order mark and quotes only the cells that need it', () => {
     expect(toPlainCsv([['name', 'phone'], ['Tan, Mei "May"', 91234567]])).toBe('name,phone\r\n"Tan, Mei ""May""",91234567');
+  });
+});
+
+describe('dates', () => {
+  it('reads CSV date cells as YYYY-MM-DD or day first, and rejects dates that do not exist', () => {
+    expect(['2030-01-10', '10/01/2030', '10/1/2030', '5/12/2026'].map(parseDateCell)).toEqual(['2030-01-10', '2030-01-10', '2030-01-10', '2026-12-05']);
+    expect(['2030-02-30', '31/02/2030', '2030-1-5', 'January 1, 2020', '10 Jan 2030', ''].map(parseDateCell)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect([isIsoDate('2030-01-10'), isIsoDate('10/01/2030'), isIsoDate('2030-13-01')]).toEqual([true, false, false]);
+  });
+
+  it('reads database timestamps with and without milliseconds', () => {
+    expect(toIsoDateTime('2026-11-27 07:47:00.120')).toBe('2026-11-27T07:47:00.120Z');
+    expect(toIsoDateTime('2026-11-27 07:47:00')).toBe('2026-11-27T07:47:00.000Z');
   });
 });

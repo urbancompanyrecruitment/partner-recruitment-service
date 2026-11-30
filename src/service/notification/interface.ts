@@ -1,6 +1,7 @@
 export enum PartnerNotificationType {
   Verified = 'verified',
   Placement = 'placement',
+  StartDate = 'start_date',
 }
 
 export type NotificationData = Record<string, string>;

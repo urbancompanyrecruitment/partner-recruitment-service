@@ -3,8 +3,8 @@ import { pool } from '../../common/db/index.js';
 import { lockKey, withCriticalSection } from '../../common/lock/index.js';
 import { logger } from '../../common/logger.js';
 import { isValidPhone, normalisePhone } from '../../common/phone/index.js';
-import { ActorType, AuditAction, AuditEntityType, recordAudit } from '../audit/index.js';
-import { findPartnerIdByChecksum, PartnerState, requirePartnerRow, updateHub } from '../partner/index.js';
+import { ActorType } from '../audit/index.js';
+import { findPartnerIdByChecksum, PartnerState, requirePartnerRow, writeHub } from '../partner/index.js';
 import { HubRowOutcome, type HubEntry, type HubImportInput, type HubImportResult, type HubRowView } from './interface.js';
 
 const assignHub = (partnerId: string, hubName: string, adminId: string, requestId: string): Promise<HubRowOutcome> =>
@@ -13,17 +13,7 @@ const assignHub = (partnerId: string, hubName: string, adminId: string, requestI
 
     if (partner.state === PartnerState.VerificationFailed) return HubRowOutcome.NotEligible;
 
-    await updateHub(connection, partnerId, hubName);
-
-    await recordAudit(connection, {
-      action: AuditAction.HubUpdated,
-      actorType: ActorType.Admin,
-      actorId: adminId,
-      entityType: AuditEntityType.Partner,
-      entityId: partnerId,
-      data: { from: partner.hub_name, to: hubName },
-      requestId,
-    });
+    await writeHub(connection, partner, hubName, { actorType: ActorType.Admin, actorId: adminId }, requestId);
 
     return HubRowOutcome.Updated;
   });

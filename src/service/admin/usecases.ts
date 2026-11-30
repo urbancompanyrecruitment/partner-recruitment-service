@@ -62,7 +62,7 @@ export const exportPartners = async (filters: PartnerListFilters, adminId: strin
 
   return toCsv([
     EXPORT_CSV_HEADERS,
-    ...partners.map(partner => [partner.name, `${partner.city}, ${partner.country}`, partner.primaryPhone]),
+    ...partners.map(partner => [partner.name, `${partner.city}, ${partner.country}`, partner.primaryPhone, config.opsLeadUpload.categoryKey]),
   ]);
 };
 

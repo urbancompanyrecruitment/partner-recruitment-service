@@ -1,4 +1,4 @@
-export const EXPORT_CSV_HEADERS = ['name', 'location', 'primary_mobile'];
+export const EXPORT_CSV_HEADERS = ['name', 'location', 'primary_mobile', 'category'];
 
 export const EXPORT_FILE_NAME = 'signed-up-candidates.csv';
 
