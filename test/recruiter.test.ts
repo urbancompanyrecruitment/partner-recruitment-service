@@ -412,7 +412,7 @@ describe('recruiter locks, registrations and placements', () => {
     const locksBefore = await api(app, { method: 'GET', url: '/api/recruiter/locks', cookie: alex.cookie });
     expect(locksBefore.json()).toEqual([]);
 
-    const partnerSession = await partnerCookie(app, REGISTERED_PHONE, 'myo');
+    const partnerSession = await partnerCookie(app, REGISTERED_PHONE, 'khin myo');
     const status = await api(app, { method: 'GET', url: '/api/partner/me', cookie: partnerSession });
     expect(status.json().partner).toMatchObject({ id: registeredId, stage: 'registered' });
 
@@ -483,7 +483,7 @@ describe('recruiter locks, registrations and placements', () => {
 
     await signUp(app, { primaryPhone: '+95 5555 0000', lastName: 'Other' });
 
-    const other = await api(app, { method: 'GET', url: '/api/partner/notifications', cookie: await partnerCookie(app, '+95 5555 0000', 'Other') });
+    const other = await api(app, { method: 'GET', url: '/api/partner/notifications', cookie: await partnerCookie(app, '+95 5555 0000', 'Test Other') });
     const anonymous = await api(app, { method: 'GET', url: '/api/partner/notifications' });
     const anonymousRead = await api(app, { method: 'POST', url: '/api/partner/notifications/read' });
     expect(other.json()).toEqual({ notifications: [], unreadCount: 0 });
@@ -492,7 +492,7 @@ describe('recruiter locks, registrations and placements', () => {
 
     await importVerification(app, admin, [['+95 5555 0000', 'false']]);
 
-    const afterFailure = await api(app, { method: 'GET', url: '/api/partner/notifications', cookie: await partnerCookie(app, '+95 5555 0000', 'Other') });
+    const afterFailure = await api(app, { method: 'GET', url: '/api/partner/notifications', cookie: await partnerCookie(app, '+95 5555 0000', 'Test Other') });
     expect(afterFailure.json().notifications).toEqual([]);
   });
 });

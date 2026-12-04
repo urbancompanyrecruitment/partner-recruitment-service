@@ -8,7 +8,7 @@ import { lockKey, withCriticalSection } from '../../common/lock/index.js';
 import { logger } from '../../common/logger.js';
 import { isValidPhone, isValidSingaporePhone, normalisePhone } from '../../common/phone/index.js';
 import { ActorType, AuditAction, AuditEntityType, recordAudit } from '../audit/index.js';
-import { bookSlot, findOfferedSlot, findPartnerSlot, getCity } from '../interview/index.js';
+import { bookSlot, findOfferedSlot, findPartnerSlot, getCity, type InterviewCity, type InterviewSlot } from '../interview/index.js';
 import { NAME_SEPARATOR, SOURCES_REQUIRING_REFERRER } from './constant.js';
 import {
   PartnerCountry,
@@ -42,6 +42,25 @@ export const requirePartnerRow = async (db: DbConnection | typeof pool, partnerI
   return partner;
 };
 
+// Candidates living outside Singapore and Myanmar ("Others") sign up without an assessment slot; the team contacts them.
+const resolveInterview = async (
+  country: PartnerCountry,
+  interviewCity: string | undefined,
+  slotId: string | undefined,
+): Promise<{ city: InterviewCity; slot: InterviewSlot } | undefined> => {
+  if (country === PartnerCountry.Others) return undefined;
+
+  const city = interviewCity ? await getCity(interviewCity) : undefined;
+
+  if (!city || city.country !== country) throw new AppError(ErrorCode.UnknownCity, { cityKey: interviewCity });
+
+  const slot = slotId ? await findOfferedSlot(slotId) : undefined;
+
+  if (!slot || slot.cityKey !== city.key) throw new AppError(ErrorCode.SlotUnavailable, { slotId });
+
+  return { city, slot };
+};
+
 export const signUp = async (input: SignUpInput, registrar: Actor | undefined, requestId: string): Promise<SignUpResult> => {
   const primaryPhone = normalisePhone(input.primaryPhone);
 
@@ -53,22 +72,16 @@ export const signUp = async (input: SignUpInput, registrar: Actor | undefined, r
 
   if (SOURCES_REQUIRING_REFERRER.includes(input.source) && !input.referrer) throw new AppError(ErrorCode.ReferrerRequired);
 
-  const city = await getCity(input.interviewCity);
-  const cityOffered = city && (input.country === PartnerCountry.Others || city.country === input.country);
-
-  if (!city || !cityOffered) throw new AppError(ErrorCode.UnknownCity, { cityKey: input.interviewCity });
-
-  const slot = await findOfferedSlot(input.slotId);
-
-  if (!slot || slot.cityKey !== city.key) throw new AppError(ErrorCode.SlotUnavailable, { slotId: input.slotId });
-
+  const interview = await resolveInterview(input.country, input.interviewCity, input.slotId);
   const phoneChecksum = piiChecksum(primaryPhone);
   const partnerId = randomUUID();
   const actor = registrar
     ? { actorType: ActorType.Recruiter, actorId: registrar.id }
     : { actorType: ActorType.Partner, actorId: partnerId };
 
-  const result = await withCriticalSection([lockKey.phone(phoneChecksum), lockKey.slot(slot.id), lockKey.partner(partnerId)], async connection => {
+  const lockKeys = [lockKey.phone(phoneChecksum), ...(interview ? [lockKey.slot(interview.slot.id)] : []), lockKey.partner(partnerId)];
+
+  const result = await withCriticalSection(lockKeys, async connection => {
     const existingByPhone = await findPartnerIdByChecksum(connection, phoneChecksum);
 
     if (existingByPhone) throw new AppError(ErrorCode.PhoneAlreadyRegistered);
@@ -90,17 +103,17 @@ export const signUp = async (input: SignUpInput, registrar: Actor | undefined, r
         comfortableWithDogs: input.comfortableWithDogs,
         deepCleaningExperience: input.deepCleaningExperience,
         cookingFrequency: input.cookingFrequency,
-        interviewCity: city.key,
+        interviewCity: interview?.city.key,
       });
 
-      await bookSlot(connection, partnerId, slot);
+      if (interview) await bookSlot(connection, partnerId, interview.slot);
 
       await recordAudit(connection, {
         ...actor,
         action: AuditAction.PartnerSignedUp,
         entityType: AuditEntityType.Partner,
         entityId: partnerId,
-        data: { cityKey: city.key, slotId: slot.id, hasSingaporePhone: Boolean(singaporePhone), registeredByRecruiterId: registrar?.id },
+        data: { cityKey: interview?.city.key, slotId: interview?.slot.id, hasSingaporePhone: Boolean(singaporePhone), registeredByRecruiterId: registrar?.id },
         requestId,
       });
     });
@@ -117,16 +130,16 @@ export const signUp = async (input: SignUpInput, registrar: Actor | undefined, r
       method: 'signUp',
       partnerId,
       key_1: 'city',
-      key_1_value: city.key,
+      key_1_value: String(interview?.city.key),
       key_2: 'slot',
-      key_2_value: slot.id,
+      key_2_value: String(interview?.slot.id),
       key_3: 'registered_by_recruiter',
       key_3_value: String(Boolean(registrar)),
     });
 
     const partner = await requirePartnerRow(connection, partnerId);
 
-    return { partner: toPartnerView(partner, true), slot };
+    return { partner: toPartnerView(partner, true), slot: interview?.slot };
   });
 
   syncPartnerToSheet(partnerId).catch((error: Error) => {
@@ -146,7 +159,7 @@ export const login = async (input: LoginInput, requestId: string): Promise<Partn
 
     assertNotLocked(partner.login_locked_until);
 
-    const matches = partner.last_name.toLowerCase() === input.lastName.toLowerCase();
+    const matches = partner.full_name.toLowerCase() === input.fullName.toLowerCase();
 
     if (!matches) {
       const failure = nextLoginFailure(partner.failed_login_count);
@@ -194,9 +207,7 @@ export const reschedule = async (partnerId: string, input: RescheduleInput, requ
 
     if (partner.state !== PartnerState.SignedUp) throw new AppError(ErrorCode.NotReschedulable, { state: partner.state });
 
-    const cityOffered = partner.current_country === PartnerCountry.Others || city.country === partner.current_country;
-
-    if (!cityOffered) throw new AppError(ErrorCode.UnknownCity, { cityKey: city.key });
+    if (city.country !== partner.current_country) throw new AppError(ErrorCode.UnknownCity, { cityKey: city.key });
 
     const current = await findPartnerSlot(connection, partnerId);
 

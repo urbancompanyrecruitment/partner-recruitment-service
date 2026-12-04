@@ -32,7 +32,7 @@ export const INTERVIEW_CENTRES: InterviewCentre[] = [
 ];
 
 export const SLOT_INSTRUCTIONS =
-  'Arrive 15 minutes early with your passport or work permit. Wear comfortable clothes for the practical test.';
+  'Arrive 15 minutes early. Bring your passport. You will do a cleaning test so please wear comfortable clothes.';
 
 export const SLOT_UPLOAD_TIME_PATTERN = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 

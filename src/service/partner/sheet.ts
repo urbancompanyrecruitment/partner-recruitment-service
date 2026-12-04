@@ -15,7 +15,7 @@ export const syncPartnerToSheet = async (partnerId: string): Promise<boolean> =>
   if (!partner || partner.sheet_synced_at) return false;
 
   const slot = await findPartnerSlot(pool, partnerId);
-  const city = await getCity(partner.interview_city_key);
+  const city = partner.interview_city_key ? await getCity(partner.interview_city_key) : undefined;
   const appended = await appendSheetRow(SHEET_HEADERS, [
     dayjs.utc(partner.created_at).tz(SHEET_TIME_ZONE).format(SHEET_TIME_FORMAT),
     partner.id,
@@ -32,7 +32,7 @@ export const syncPartnerToSheet = async (partnerId: string): Promise<boolean> =>
     partner.deep_cleaning_experience ? SHEET_YES : SHEET_NO,
     partner.cooking_frequency,
     city?.country ?? '',
-    city?.name ?? partner.interview_city_key,
+    city?.name ?? partner.interview_city_key ?? '',
     city?.centre ?? '',
     slot ? `${slot.date} ${slot.time} (${slot.timeZone})` : '',
     partner.registered_by_name ? `${partner.registered_by_name} (${partner.registered_by_company ?? ''})` : '',

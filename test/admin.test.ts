@@ -149,7 +149,7 @@ describe('admin', () => {
 
   it('lists partners with both numbers, filters them and exports the CSV with an audit row', async () => {
     await signUp(app, { singaporePhone: '+65 9123 4567' });
-    await signUp(app, { primaryPhone: '+95 9876 0001', country: 'Others', city: 'Bangkok', interviewCity: 'yangon' });
+    await signUp(app, { primaryPhone: '+95 9876 0001', country: 'Myanmar', city: 'Mandalay', interviewCity: 'yangon' });
 
     const all = await api(app, { method: 'GET', url: '/api/admin/partners', cookie: admin });
     expect(all.json()).toHaveLength(2);
@@ -167,7 +167,7 @@ describe('admin', () => {
     const csv = await api(app, { method: 'GET', url: '/api/admin/partners/export.csv?cityKey=yangon', cookie: admin });
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.body).toContain('"name","location","primary_mobile","category"');
-    expect(csv.body).toContain(`"Test Partner","Bangkok, Others","+9598760001","${config.opsLeadUpload.categoryKey}"`);
+    expect(csv.body).toContain(`"Test Partner","Mandalay, Myanmar","+9598760001","${config.opsLeadUpload.categoryKey}"`);
     expect(csv.body).not.toContain('+9598760000');
 
     const audits = await query(pool, "SELECT data FROM audit_logs WHERE action = 'partners.exported'");
@@ -178,7 +178,7 @@ describe('admin', () => {
   it('exports the ops lead upload file with only the partners that have a valid Singapore number', async () => {
     await signUp(app, { singaporePhone: '+65 9123 4567' });
     await signUp(app, { primaryPhone: '+95 9876 0001' });
-    await signUp(app, { primaryPhone: '+65 8123 4567', singaporePhone: '+65 8123 4567', country: 'Others', city: 'Bangkok', interviewCity: 'yangon' });
+    await signUp(app, { primaryPhone: '+65 8123 4567', singaporePhone: '+65 8123 4567', country: 'Myanmar', city: 'Mandalay', interviewCity: 'yangon' });
     await signUp(app, { primaryPhone: '+95 9876 0002', singaporePhone: '+65 9000 0002' });
     await importVerification(app, admin, [['+95 9876 0002', 'false']]);
 

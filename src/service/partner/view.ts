@@ -23,7 +23,7 @@ export const toPartnerView = (row: PartnerRow, withContactDetails: boolean): Par
   comfortableWithDogs: Boolean(row.comfortable_with_dogs),
   deepCleaningExperience: Boolean(row.deep_cleaning_experience),
   cookingFrequency: row.cooking_frequency,
-  interviewCity: row.interview_city_key,
+  interviewCity: row.interview_city_key ?? undefined,
   slotId: row.booking_city_key && row.booking_starts_at ? slotIdOf(row.booking_city_key, row.booking_starts_at) : undefined,
   state: row.state,
   stage: PARTNER_STAGE_BY_STATE[row.state],

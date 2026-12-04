@@ -2,10 +2,10 @@ import type { App } from '../src/buildApp.js';
 import { execute, query, pool } from '../src/common/db/index.js';
 import { LOGIN_MAX_FAILURES } from '../src/common/auth/constant.js';
 import {
+  DEFAULT_FULL_NAME,
   api,
   closeDatabase,
   createApp,
-  DEFAULT_LAST_NAME,
   DEFAULT_PRIMARY_PHONE,
   firstSlotId,
   importVerification,
@@ -144,9 +144,11 @@ describe('partner sign-up, login, reschedule and status', () => {
     expect(row).toMatchObject({ full_name: 'Test Partner', last_name: 'Partner', email_enc: null, email_checksum: null, password_hash: null });
   });
 
-  it('accepts Singapore, Myanmar and Others as the country and offers only the matching interview cities', async () => {
+  it('accepts Singapore, Myanmar and Others as the country, books only the matching city, and books nothing for Others', async () => {
     const myanmar = await signUp(app, { country: 'Myanmar', city: 'Yangon', interviewCity: 'yangon' });
-    const others = await signUp(app, { primaryPhone: '+66 9000 0001', country: 'Others', city: 'Bangkok', interviewCity: 'singapore' });
+    const others = await signUp(app, { primaryPhone: '+66 9000 0001', country: 'Others' });
+    const othersWithSlot = await signUp(app, { primaryPhone: '+66 9000 0002', country: 'Others', interviewCity: 'singapore', slotId: await firstSlotId('singapore') });
+    const noSlot = await signUp(app, { primaryPhone: '+95 9876 0005', slotId: '' });
     const wrongCity = await signUp(app, { primaryPhone: '+95 9876 0003', country: 'Myanmar', city: 'Yangon', interviewCity: 'singapore' });
     const wrongCountry = await signUp(app, { primaryPhone: '+95 9876 0004', country: 'Thailand' });
 
@@ -154,7 +156,20 @@ describe('partner sign-up, login, reschedule and status', () => {
     expect(myanmar.json().partner).toMatchObject({ country: 'Myanmar', interviewCity: 'yangon' });
     expect(myanmar.json().slot.timeZone).toBe('Asia/Yangon');
     expect(others.statusCode).toBe(201);
-    expect(others.json().partner).toMatchObject({ country: 'Others', interviewCity: 'singapore' });
+    expect(others.json().partner).toMatchObject({ country: 'Others', city: 'Bangkok' });
+    expect(others.json().partner.interviewCity).toBeUndefined();
+    expect(others.json().slot).toBeUndefined();
+    expect(othersWithSlot.json().slot).toBeUndefined();
+    expect(noSlot.json().error.code).toBe('SLOT_UNAVAILABLE');
+
+    const bookings = await query(pool, "SELECT COUNT(*) AS total FROM slot_bookings b JOIN partners p ON p.id = b.partner_id WHERE p.current_country = 'Others'");
+    expect(Number(bookings[0].total)).toBe(0);
+
+    const othersSession = await partnerCookie(app, '+66 9000 0001');
+    const othersStatus = await api(app, { method: 'GET', url: '/api/partner/me', cookie: othersSession });
+    const othersReschedule = await reschedule(app, othersSession, 'singapore', await firstSlotId('singapore'));
+    expect(othersStatus.json().slot).toBeUndefined();
+    expect(othersReschedule.json().error.code).toBe('UNKNOWN_CITY');
     expect(wrongCity.statusCode).toBe(400);
     expect(wrongCity.json().error.code).toBe('UNKNOWN_CITY');
     expect(wrongCountry.json().error.code).toBe('VALIDATION_FAILED');
@@ -188,7 +203,7 @@ describe('partner sign-up, login, reschedule and status', () => {
     const city = await signUp(app, { interviewCity: 'nowhere', slotId: 'nowhere_2026-01-01_09:00' });
     const past = await signUp(app, { slotId: 'singapore_2020-01-01_09:00' });
     const otherCity = await signUp(app, { slotId: await firstSlotId('yangon') });
-    const referrer = await signUp(app, { source: 'recruiter' });
+    const noAnswer = await signUp(app, { referrer: '  ' });
 
     expect(noLastName.statusCode).toBe(400);
     expect(noLastName.json().error.code).toBe('VALIDATION_FAILED');
@@ -196,7 +211,7 @@ describe('partner sign-up, login, reschedule and status', () => {
     expect(city.json().error.code).toBe('UNKNOWN_CITY');
     expect(past.json().error.code).toBe('SLOT_UNAVAILABLE');
     expect(otherCity.json().error.code).toBe('SLOT_UNAVAILABLE');
-    expect(referrer.json().error.code).toBe('REFERRER_REQUIRED');
+    expect(noAnswer.json().error.code).toBe('VALIDATION_FAILED');
   });
 
   it('fills a slot to the capacity in the slots table and gives the last seat to exactly one concurrent sign-up', async () => {
@@ -218,14 +233,15 @@ describe('partner sign-up, login, reschedule and status', () => {
     expect(slots.json().map((slot: { id: string }) => slot.id)).not.toContain(slotId);
   });
 
-  it('signs the partner in with the primary mobile and last name, whatever the formatting or casing, and shows their own status', async () => {
-    await signUp(app, { firstName: 'Maria', lastName: 'Dela Cruz' });
+  it('signs the partner in with the mobile and full name, whatever the formatting or casing, and shows their own status', async () => {
+    const created = await signUp(app, { firstName: 'Maria', lastName: 'Dela Cruz', referrer: 'My friend Aye' });
+    expect(created.json().partner).toMatchObject({ source: 'direct', referrer: 'My friend Aye' });
 
-    const login = await loginPartner(app, '+95-9876-0000', '  dela   CRUZ ');
+    const login = await loginPartner(app, '+95-9876-0000', '  maria  dela   CRUZ ');
     expect(login.statusCode).toBe(200);
     expect(login.json()).toMatchObject({ name: 'Maria Dela Cruz', primaryPhone: '+9598760000' });
 
-    const cookie = await partnerCookie(app, DEFAULT_PRIMARY_PHONE, 'Dela Cruz');
+    const cookie = await partnerCookie(app, DEFAULT_PRIMARY_PHONE, 'Maria Dela Cruz');
     const me = await api(app, { method: 'GET', url: '/api/partner/me', cookie });
     expect(me.statusCode).toBe(200);
     expect(me.json().partner.stage).toBe('registered');
@@ -233,10 +249,10 @@ describe('partner sign-up, login, reschedule and status', () => {
     expect(me.json().slot.id).toBe(await firstSlotId());
 
     const byFirstName = await loginPartner(app, DEFAULT_PRIMARY_PHONE, 'Maria');
-    const byFullName = await loginPartner(app, DEFAULT_PRIMARY_PHONE, 'Maria Dela Cruz');
+    const byLastName = await loginPartner(app, DEFAULT_PRIMARY_PHONE, 'Dela Cruz');
     const byPassword = await api(app, { method: 'POST', url: '/api/partner/auth/login', payload: { primaryPhone: DEFAULT_PRIMARY_PHONE, password: 'Dela Cruz' } });
     expect(byFirstName.statusCode).toBe(401);
-    expect(byFullName.statusCode).toBe(401);
+    expect(byLastName.statusCode).toBe(401);
     expect(byPassword.statusCode).toBe(400);
 
     const anonymous = await api(app, { method: 'GET', url: '/api/partner/me' });
@@ -245,11 +261,11 @@ describe('partner sign-up, login, reschedule and status', () => {
     expect(changePassword.statusCode).toBe(404);
   });
 
-  it('returns the same error for a wrong last name and an unknown number, then locks after repeated failures', async () => {
+  it('returns the same error for a wrong name and an unknown number, then locks after repeated failures', async () => {
     await signUp(app);
 
     const wrong = await loginPartner(app, DEFAULT_PRIMARY_PHONE, 'Someone');
-    const unknown = await loginPartner(app, '+95 1234 5678', DEFAULT_LAST_NAME);
+    const unknown = await loginPartner(app, '+95 1234 5678', DEFAULT_FULL_NAME);
     expect(wrong.statusCode).toBe(401);
     expect(unknown.statusCode).toBe(401);
     expect(wrong.json()).toEqual(unknown.json());
@@ -259,18 +275,18 @@ describe('partner sign-up, login, reschedule and status', () => {
       Promise.resolve<unknown>(undefined),
     );
 
-    const locked = await loginPartner(app, DEFAULT_PRIMARY_PHONE, DEFAULT_LAST_NAME);
+    const locked = await loginPartner(app, DEFAULT_PRIMARY_PHONE, DEFAULT_FULL_NAME);
     expect(locked.statusCode).toBe(423);
     expect(locked.json().error.code).toBe('LOGIN_LOCKED');
   });
 
-  it('lets a signed-up partner move to another slot or city, even after the booked slot has passed', async () => {
-    const created = await signUp(app, { country: 'Others', city: 'Bangkok' });
+  it('lets a signed-up partner move to another slot, even after the booked slot has passed', async () => {
+    const created = await signUp(app);
     const partnerId = created.json().partner.id;
     const cookie = await partnerCookie(app);
     const firstSlot = await firstSlotId('singapore');
     const laterSlot = await firstSlotId('singapore', 1);
-    const yangonSlot = await firstSlotId('yangon');
+    const thirdSlot = await firstSlotId('singapore', 2);
 
     const moved = await reschedule(app, cookie, 'singapore', laterSlot);
     expect(moved.statusCode).toBe(200);
@@ -284,15 +300,15 @@ describe('partner sign-up, login, reschedule and status', () => {
 
     await execute(pool, 'UPDATE slot_bookings SET starts_at = starts_at - make_interval(days => 5) WHERE partner_id = ?', [partnerId]);
 
-    const afterMissedSlot = await reschedule(app, cookie, 'yangon', yangonSlot);
+    const afterMissedSlot = await reschedule(app, cookie, 'singapore', thirdSlot);
     expect(afterMissedSlot.statusCode).toBe(200);
-    expect(afterMissedSlot.json().partner).toMatchObject({ interviewCity: 'yangon', slotId: yangonSlot });
+    expect(afterMissedSlot.json().partner).toMatchObject({ interviewCity: 'singapore', slotId: thirdSlot });
 
-    const sameAgain = await reschedule(app, cookie, 'yangon', yangonSlot);
+    const sameAgain = await reschedule(app, cookie, 'singapore', thirdSlot);
     expect(sameAgain.statusCode).toBe(200);
 
     const me = await api(app, { method: 'GET', url: '/api/partner/me', cookie });
-    expect(me.json().slot).toMatchObject({ id: yangonSlot, cityKey: 'yangon' });
+    expect(me.json().slot).toMatchObject({ id: thirdSlot, cityKey: 'singapore' });
 
     const bookings = await query(pool, 'SELECT COUNT(*) AS total FROM slot_bookings WHERE partner_id = ?', [partnerId]);
     expect(Number(bookings[0].total)).toBe(1);
@@ -300,7 +316,7 @@ describe('partner sign-up, login, reschedule and status', () => {
     const audits = await query(pool, "SELECT actor_type, entity_type, data FROM audit_logs WHERE action = 'partner.slot_rescheduled' ORDER BY id");
     expect(audits).toHaveLength(2);
     expect(audits[1]).toMatchObject({ actor_type: 'partner', entity_type: 'booking' });
-    expect(audits[1].data.to).toBe(yangonSlot);
+    expect(audits[1].data.to).toBe(thirdSlot);
   });
 
   it('refuses a reschedule to a past, full or foreign slot, without a session, and once the partner is verified', async () => {

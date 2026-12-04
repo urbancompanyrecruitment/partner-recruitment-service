@@ -63,7 +63,7 @@ describe('sign-up sheet', () => {
   });
 
   it('sends every submitted detail to the sheet, once per sign-up', async () => {
-    const created = await signUp(app, { singaporePhone: '+65 9123 4567', country: 'Myanmar', city: 'Yangon', interviewCity: 'yangon', source: 'referral', referrer: 'Thandar' });
+    const created = await signUp(app, { singaporePhone: '+65 9123 4567', country: 'Myanmar', city: 'Yangon', interviewCity: 'yangon', referrer: 'Thandar' });
     expect(created.statusCode).toBe(201);
 
     await vi.waitFor(async () => expect(await syncedCount()).toBe(1));
@@ -83,7 +83,7 @@ describe('sign-up sheet', () => {
       'Current city': 'Yangon',
       Nationality: 'Myanmar',
       Age: '30',
-      Source: 'referral',
+      Source: 'direct',
       Referrer: 'Thandar',
       'Interview country': 'Myanmar',
       'Interview city': 'Yangon',

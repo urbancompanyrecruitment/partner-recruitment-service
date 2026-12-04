@@ -76,7 +76,7 @@ export const insertPartner = (db: Queryable, partner: NewPartner): Promise<Execu
       partner.deepCleaningExperience,
       partner.cookingFrequency,
       CONSENT_VERSION,
-      partner.interviewCity,
+      partner.interviewCity ?? null,
     ],
   );
 

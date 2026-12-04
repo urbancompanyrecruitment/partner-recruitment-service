@@ -8,7 +8,7 @@ import {
   NAME_SEPARATOR,
   WHITESPACE_RUN,
 } from './constant.js';
-import { CookingFrequency, PartnerCountry, RecruitmentSource } from './interface.js';
+import { CookingFrequency, PartnerCountry } from './interface.js';
 
 const optionalText = (maxLength: number) =>
   z.preprocess(value => (typeof value === 'string' && value.trim() ? value.trim() : undefined), z.string().max(maxLength).optional());
@@ -33,18 +33,23 @@ export const recruiterPartnerSchema = z.object({
   deepCleaningExperience: z.boolean(),
   cookingFrequency: z.enum(CookingFrequency),
   consent: z.literal(true),
-  interviewCity: z.string().trim().min(1),
-  slotId: z.string().trim().min(1),
+  interviewCity: optionalText(COUNTRY_MAX_LENGTH),
+  slotId: optionalText(COUNTRY_MAX_LENGTH),
 });
 
+// Self sign-up: one free-text answer to "How did you hear about this job?", kept in referrer_name.
 export const signUpSchema = recruiterPartnerSchema.extend({
-  source: z.enum(RecruitmentSource),
-  referrer: optionalText(NAME_MAX_LENGTH),
+  referrer: z.string().trim().min(1).max(NAME_MAX_LENGTH),
 });
 
 export const loginSchema = z.object({
   primaryPhone: z.string().trim().min(1),
-  lastName: namePartSchema,
+  fullName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(NAME_MAX_LENGTH)
+    .transform(value => value.replace(WHITESPACE_RUN, NAME_SEPARATOR)),
 });
 
 export const rescheduleSchema = z.object({

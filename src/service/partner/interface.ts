@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { ActorType } from '../audit/interface.js';
 import type { InterviewSlot } from '../interview/interface.js';
-import type { loginSchema, recruiterPartnerSchema, rescheduleSchema, signUpSchema } from './schema.js';
+import type { loginSchema, recruiterPartnerSchema, rescheduleSchema } from './schema.js';
 
 export enum PartnerState {
   SignedUp = 'signed_up',
@@ -44,7 +44,7 @@ export enum CookingFrequency {
   Daily = 'daily',
 }
 
-export type SignUpInput = z.infer<typeof signUpSchema>;
+export type SignUpInput = z.infer<typeof recruiterPartnerSchema> & { source: RecruitmentSource; referrer?: string };
 
 export type RecruiterPartnerInput = z.infer<typeof recruiterPartnerSchema>;
 
@@ -74,7 +74,7 @@ export interface PartnerRow {
   cooking_frequency: CookingFrequency;
   consent_accepted_at: string;
   consent_version: string;
-  interview_city_key: string;
+  interview_city_key: string | null;
   state: PartnerState;
   lead_id: string | null;
   onboarding_journey_id: string | null;
@@ -127,7 +127,7 @@ export interface PartnerView {
   comfortableWithDogs: boolean;
   deepCleaningExperience: boolean;
   cookingFrequency: CookingFrequency;
-  interviewCity: string;
+  interviewCity?: string;
   slotId?: string;
   state: PartnerState;
   stage: PartnerStage;
@@ -154,7 +154,7 @@ export interface NewPartner {
   comfortableWithDogs: boolean;
   deepCleaningExperience: boolean;
   cookingFrequency: CookingFrequency;
-  interviewCity: string;
+  interviewCity?: string;
 }
 
 export interface PartnerListFilters {
@@ -183,7 +183,7 @@ export interface TransitionActor {
 
 export interface SignUpResult {
   partner: PartnerView;
-  slot: InterviewSlot;
+  slot?: InterviewSlot;
 }
 
 export interface PartnerStatus {

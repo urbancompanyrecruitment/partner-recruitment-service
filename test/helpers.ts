@@ -5,7 +5,7 @@ import { execute, pool } from '../src/common/db/index.js';
 import { config } from '../src/common/config/index.js';
 import { AdminRole, CLI_CREATOR, createAdmin } from '../src/service/admin/index.js';
 import { generateSlots, listActiveSlotDefinitions } from '../src/service/interview/index.js';
-import { CookingFrequency, RecruitmentSource } from '../src/service/partner/interface.js';
+import { CookingFrequency } from '../src/service/partner/interface.js';
 
 const TABLES = [
   'audit_logs',
@@ -54,8 +54,26 @@ export const firstSlotId = async (cityKey = 'singapore', offset = 0): Promise<st
   return slots[Math.min(offset, slots.length - 1)].id;
 };
 
+export const DEFAULT_FULL_NAME = `${DEFAULT_FIRST_NAME} ${DEFAULT_LAST_NAME}`;
+
 export const partnerDetails = async (overrides: Record<string, unknown> = {}) => {
   const interviewCity = typeof overrides.interviewCity === 'string' ? overrides.interviewCity : 'singapore';
+
+  if (overrides.country === 'Others') {
+    return {
+      firstName: DEFAULT_FIRST_NAME,
+      lastName: DEFAULT_LAST_NAME,
+      primaryPhone: DEFAULT_PRIMARY_PHONE,
+      city: 'Bangkok',
+      nationality: 'Myanmar',
+      age: 30,
+      comfortableWithDogs: true,
+      deepCleaningExperience: false,
+      cookingFrequency: CookingFrequency.Daily,
+      consent: true,
+      ...overrides,
+    };
+  }
 
   return {
     firstName: DEFAULT_FIRST_NAME,
@@ -76,7 +94,7 @@ export const partnerDetails = async (overrides: Record<string, unknown> = {}) =>
 };
 
 export const signUpBody = async (overrides: Record<string, unknown> = {}) =>
-  partnerDetails({ source: RecruitmentSource.TikTok, ...overrides });
+  partnerDetails({ referrer: 'TikTok', ...overrides });
 
 export const cookieOf = (response: LightMyRequestResponse, name: string): string => {
   const cookie = response.cookies.find(item => item.name === name);
@@ -92,11 +110,11 @@ export const api = (app: App, options: InjectOptions & { cookie?: Record<string,
 export const signUp = async (app: App, overrides: Record<string, unknown> = {}) =>
   api(app, { method: 'POST', url: '/api/partner/sign-up', payload: await signUpBody(overrides) });
 
-export const loginPartner = (app: App, primaryPhone: string, lastName: string) =>
-  api(app, { method: 'POST', url: '/api/partner/auth/login', payload: { primaryPhone, lastName } });
+export const loginPartner = (app: App, primaryPhone: string, fullName: string) =>
+  api(app, { method: 'POST', url: '/api/partner/auth/login', payload: { primaryPhone, fullName } });
 
-export const partnerCookie = async (app: App, primaryPhone = DEFAULT_PRIMARY_PHONE, lastName = DEFAULT_LAST_NAME): Promise<Record<string, string>> => {
-  const login = await loginPartner(app, primaryPhone, lastName);
+export const partnerCookie = async (app: App, primaryPhone = DEFAULT_PRIMARY_PHONE, fullName = DEFAULT_FULL_NAME): Promise<Record<string, string>> => {
+  const login = await loginPartner(app, primaryPhone, fullName);
 
   if (login.statusCode !== 200) throw new Error(`Partner login failed: ${login.body}`);
 
