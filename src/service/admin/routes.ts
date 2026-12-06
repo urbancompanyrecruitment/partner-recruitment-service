@@ -12,7 +12,7 @@ import {
   resetPassword,
   resetPasswordSchema,
 } from '../passwordReset/index.js';
-import { hubImportSchema, importHubs } from '../hub/index.js';
+import { adminHubSchema, hubImportSchema, importHubs, setHub } from '../hub/index.js';
 import { getSlotOccupancy, importSlots, INTERVIEW_CENTRES, slotImportSchema } from '../interview/index.js';
 import { assignPartner, assignRecruiterSchema, listAllLocks } from '../lock/index.js';
 import {
@@ -159,6 +159,12 @@ export const adminRoutes = async (app: FastifyInstance): Promise<void> => {
     const { singaporePhone } = singaporePhoneSchema.parse(request.body);
 
     return setSingaporePhone(partnerId, singaporePhone, request.actor.id, request.id);
+  });
+
+  app.put('/admin/partners/:partnerId/hub', async request => {
+    const { partnerId } = partnerParamsSchema.parse(request.params);
+
+    return setHub(partnerId, adminHubSchema.parse(request.body), request.actor.id, request.id);
   });
 
   app.post('/admin/partners/:partnerId/assign-recruiter', async (request, reply) => {

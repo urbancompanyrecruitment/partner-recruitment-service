@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { hubImportSchema } from './schema.js';
+import type { adminHubSchema, hubImportSchema } from './schema.js';
 
 export enum HubRowOutcome {
   Updated = 'updated',
@@ -11,6 +11,8 @@ export enum HubRowOutcome {
 }
 
 export type HubImportInput = z.infer<typeof hubImportSchema>;
+
+export type AdminHubInput = z.infer<typeof adminHubSchema>;
 
 export interface HubRowView {
   rowNumber: number;

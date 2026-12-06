@@ -1,11 +1,12 @@
 import { piiChecksum } from '../../common/crypto/pii.js';
 import { pool } from '../../common/db/index.js';
+import { AppError, ErrorCode } from '../../common/errors/index.js';
 import { lockKey, withCriticalSection } from '../../common/lock/index.js';
 import { logger } from '../../common/logger.js';
 import { isValidPhone, normalisePhone } from '../../common/phone/index.js';
 import { ActorType } from '../audit/index.js';
-import { findPartnerIdByChecksum, PartnerState, requirePartnerRow, writeHub } from '../partner/index.js';
-import { HubRowOutcome, type HubEntry, type HubImportInput, type HubImportResult, type HubRowView } from './interface.js';
+import { findPartnerIdByChecksum, PartnerState, requirePartnerRow, toPartnerView, writeHub, type PartnerView } from '../partner/index.js';
+import { HubRowOutcome, type AdminHubInput, type HubEntry, type HubImportInput, type HubImportResult, type HubRowView } from './interface.js';
 
 const assignHub = (partnerId: string, hubName: string, adminId: string, requestId: string): Promise<HubRowOutcome> =>
   withCriticalSection([lockKey.partner(partnerId)], async connection => {
@@ -60,4 +61,14 @@ export const importHubs = async (input: HubImportInput, adminId: string, request
   });
 
   return { fileName: input.fileName, counts: { rows: rows.length, updated, errors: rows.length - updated }, rows };
+};
+
+export const setHub = async (partnerId: string, input: AdminHubInput, adminId: string, requestId: string): Promise<PartnerView> => {
+  const outcome = await assignHub(partnerId, input.hubName, adminId, requestId);
+
+  logger.info({ method: 'setHub', partnerId, key_1: 'outcome', key_1_value: outcome, key_2: 'admin_id', key_2_value: adminId });
+
+  if (outcome !== HubRowOutcome.Updated) throw new AppError(ErrorCode.InvalidTransition, { partnerId });
+
+  return toPartnerView(await requirePartnerRow(pool, partnerId), true);
 };

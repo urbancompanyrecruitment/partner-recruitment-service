@@ -9,10 +9,12 @@ import {
   createVerifiedPartner,
   DEFAULT_AGGREGATOR,
   DEFAULT_PRIMARY_PHONE,
+  importVerification,
   loginAdmin,
   partnerCookie,
   prepareDatabase,
   resetDatabase,
+  signUp,
 } from './helpers.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -122,6 +124,28 @@ describe('orientation date, hubs and candidate date requests', () => {
     expect((await putDate(alex.cookie, daysFromNow(3))).json().error.code).toBe('CANDIDATE_JOINED');
     expect((await putHub(alex.cookie, 'Bedok')).json().error.code).toBe('CANDIDATE_JOINED');
     expect((await putHub(alex.cookie, 'Jurong West')).json()).toEqual({ outcome: 'unchanged' });
+  });
+
+  it('lets the business team set a hub by hand, except for a candidate who failed verification', async () => {
+    const putAdminHub = (hubName: string, id = partnerId) =>
+      api(app, { method: 'PUT', url: `/api/admin/partners/${id}/hub`, cookie: admin, payload: { hubName } });
+
+    const set = await putAdminHub(' Tampines ');
+    expect(set.statusCode).toBe(200);
+    expect(set.json().hubName).toBe('Tampines');
+    expect((await putAdminHub('')).json().error.code).toBe('VALIDATION_FAILED');
+    expect((await api(app, { method: 'PUT', url: `/api/admin/partners/${partnerId}/hub`, cookie: alex.cookie, payload: { hubName: 'X' } })).statusCode).toBe(401);
+
+    await lock(alex.cookie);
+
+    expect((await myLock()).partner.hubName).toBe('Tampines');
+
+    const audits = await query(pool, "SELECT actor_type, data FROM audit_logs WHERE action = 'partner.hub_updated'");
+    expect(audits.map(row => [row.actor_type, row.data])).toEqual([['admin', { from: null, to: 'Tampines' }]]);
+
+    const failed = await signUp(app, { primaryPhone: '+95 9876 5555' });
+    await importVerification(app, admin, [['+95 9876 5555', 'false']]);
+    expect((await putAdminHub('Bedok', failed.json().partner.id)).json().error.code).toBe('INVALID_TRANSITION');
   });
 
   it('allows a hub while the lock is live, the date only after placement, and nothing once the lock is released', async () => {
