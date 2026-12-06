@@ -16,6 +16,7 @@ export const lockKey = {
   partner: (partnerId: string) => `${LOCK_KEY_PREFIX.partner}:${partnerId}`,
   recruiter: (recruiterId: string) => `${LOCK_KEY_PREFIX.recruiter}:${recruiterId}`,
   admin: (adminId: string) => `${LOCK_KEY_PREFIX.admin}:${adminId}`,
+  trainer: (trainerId: string) => `${LOCK_KEY_PREFIX.trainer}:${trainerId}`,
 };
 
 const acquireLock = (connection: DbConnection, key: string): Promise<unknown> =>

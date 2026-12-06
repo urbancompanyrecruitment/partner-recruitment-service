@@ -3,6 +3,7 @@ import { ActorRole, changePasswordSchema, clearSession, issueSession } from '../
 import { pool } from '../../common/db/index.js';
 import { HTTP_STATUS } from '../../common/errors/constant.js';
 import { addAggregator, addAggregatorSchema, aggregatorParamsSchema, removeAggregator } from '../aggregator/index.js';
+import { assignTrainer, assignTrainerSchema, getAdminCandidateNotes, listAdminCandidates } from '../assessment/index.js';
 import {
   FORGOT_PASSWORD_RATE_LIMIT,
   forgotPasswordSchema,
@@ -22,6 +23,15 @@ import {
   resetRecruiterPassword,
   setRecruiterStatus,
 } from '../recruiter/index.js';
+import {
+  createTrainer,
+  createTrainerSchema,
+  listTrainers,
+  resetTrainerPassword,
+  setTrainerStatus,
+  trainerParamsSchema,
+  trainerStatusSchema,
+} from '../trainer/index.js';
 import { buildFailCsv, getImport, importParamsSchema, importSchema, importVerifiedPartners } from '../verification/index.js';
 import {
   changeAdminPassword,
@@ -55,7 +65,6 @@ import {
 import {
   exportPartners,
   exportPartnersForOps,
-  listAdminPartners,
   listRecruitersWithStats,
   markJoined,
   setSingaporePhone,
@@ -140,7 +149,16 @@ export const adminRoutes = async (app: FastifyInstance): Promise<void> => {
     return reply.code(HTTP_STATUS.noContent).send();
   });
 
-  app.get('/admin/partners', async request => listAdminPartners(partnerFiltersSchema.parse(request.query)));
+  app.get('/admin/partners', async request => listAdminCandidates(partnerFiltersSchema.parse(request.query)));
+
+  app.put('/admin/partners/:partnerId/trainer', async request => {
+    const { partnerId } = partnerParamsSchema.parse(request.params);
+    const { trainerId } = assignTrainerSchema.parse(request.body);
+
+    return assignTrainer(partnerId, trainerId, request.actor.id, request.id);
+  });
+
+  app.get('/admin/partners/:partnerId/notes', async request => getAdminCandidateNotes(partnerParamsSchema.parse(request.params).partnerId));
 
   app.get('/admin/partners/export.csv', async (request, reply) => {
     const csv = await exportPartners(partnerFiltersSchema.parse(request.query), request.actor.id, request.id);
@@ -241,6 +259,27 @@ export const adminRoutes = async (app: FastifyInstance): Promise<void> => {
     await removeAggregator(recruiterId, aggregatorId, request.actor.id, request.id);
 
     return reply.code(HTTP_STATUS.noContent).send();
+  });
+
+  app.get('/admin/trainers', async () => listTrainers());
+
+  app.post('/admin/trainers', async (request, reply) => {
+    const created = await createTrainer(createTrainerSchema.parse(request.body), request.actor.id, request.id);
+
+    return reply.code(HTTP_STATUS.created).send(created);
+  });
+
+  app.put('/admin/trainers/:trainerId/status', async request => {
+    const { trainerId } = trainerParamsSchema.parse(request.params);
+    const { status } = trainerStatusSchema.parse(request.body);
+
+    return setTrainerStatus(trainerId, status, request.actor.id, request.id);
+  });
+
+  app.post('/admin/trainers/:trainerId/reset-password', async request => {
+    const { trainerId } = trainerParamsSchema.parse(request.params);
+
+    return resetTrainerPassword(trainerId, request.actor.id, request.id);
   });
 
   app.get('/admin/locks', async () => listAllLocks());

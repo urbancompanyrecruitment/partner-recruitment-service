@@ -1,14 +1,15 @@
 import { encryptPii, piiChecksum } from '../../common/crypto/pii.js';
 import { execute, query, queryOne, type ExecuteResult, type Queryable } from '../../common/db/index.js';
 import { CONSENT_VERSION, PARTNER_SELECT, SEARCH_WILDCARD } from './constant.js';
-import type {
-  NewPartner,
-  PartnerIdRow,
-  PartnerListFilters,
-  PartnerRow,
-  PartnerState,
-  SqlClause,
-  VerificationDecision,
+import {
+  DecisionSource,
+  type NewPartner,
+  type PartnerIdRow,
+  type PartnerListFilters,
+  type PartnerRow,
+  type PartnerState,
+  type SqlClause,
+  type VerificationDecision,
 } from './interface.js';
 
 const clause = (sql: string, ...params: unknown[]): SqlClause => ({ sql, params });
@@ -126,14 +127,25 @@ export const updateLead = (db: Queryable, id: string, leadId: string, journeyId:
     [leadId, journeyId, id],
   );
 
-export const updateVerificationDecision = (db: Queryable, id: string, decision: VerificationDecision): Promise<ExecuteResult> =>
+// Records who decided: an admin's verified CSV or the candidate's trainer. Only the deciding source's columns are set.
+export const updateVerificationDecision = (db: Queryable, id: string, decision: VerificationDecision, verified: boolean): Promise<ExecuteResult> =>
   execute(
     db,
     `UPDATE partners
-     SET verified_at = CASE WHEN ? THEN LOCALTIMESTAMP(3) END, verified_by_admin_id = ?, verification_import_id = ?, updated_at = LOCALTIMESTAMP(3)
+     SET verified_at = CASE WHEN ? THEN LOCALTIMESTAMP(3) END, verified_by_admin_id = ?, verification_import_id = ?, verified_by_trainer_id = ?,
+         updated_at = LOCALTIMESTAMP(3)
      WHERE id = ?`,
-    [decision.verified, decision.adminId, decision.importId, id],
+    [
+      verified,
+      decision.source === DecisionSource.Import ? decision.adminId : null,
+      decision.source === DecisionSource.Import ? decision.importId : null,
+      decision.source === DecisionSource.Trainer ? decision.trainerId : null,
+      id,
+    ],
   );
+
+export const updateAssignedTrainer = (db: Queryable, id: string, trainerId: string | null): Promise<ExecuteResult> =>
+  execute(db, 'UPDATE partners SET assigned_trainer_id = ?, updated_at = LOCALTIMESTAMP(3) WHERE id = ?', [trainerId, id]);
 
 export const updateLeadApproved = (db: Queryable, id: string): Promise<ExecuteResult> =>
   execute(db, 'UPDATE partners SET approved_at = LOCALTIMESTAMP(3), updated_at = LOCALTIMESTAMP(3) WHERE id = ?', [id]);

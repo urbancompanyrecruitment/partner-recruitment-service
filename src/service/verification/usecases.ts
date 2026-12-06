@@ -8,18 +8,9 @@ import { logger } from '../../common/logger.js';
 import { isValidPhone, normalisePhone } from '../../common/phone/index.js';
 import { toIsoDateTime } from '../../common/time.js';
 import { ActorType, AuditAction, AuditEntityType, recordAudit } from '../audit/index.js';
-import { lockForRegistrar } from '../lock/index.js';
-import { notifyPartner, PartnerNotificationType } from '../notification/index.js';
-import {
-  approveLead,
-  findPartnerIdByChecksum,
-  PartnerState,
-  requirePartnerRow,
-  TRANSITION_REASON,
-  transitionPartner,
-  updateVerificationDecision,
-} from '../partner/index.js';
+import { approveLead, DecisionSource, findPartnerIdByChecksum, PartnerState, requirePartnerRow } from '../partner/index.js';
 import { FAIL_CSV_HEADERS, FALSE_VALUES, IMPORT_OUTCOME_REASON, PROCESSED_OUTCOMES, TRUE_VALUES } from './constant.js';
+import { failPartner, verifyPartner } from './decision.js';
 import { ImportRowOutcome, type ImportEntry, type ImportInput, type ImportRowView, type VerifiedImportResult } from './interface.js';
 import { findImport, insertImport, insertImportRows, listImportRows } from './repository.js';
 
@@ -42,24 +33,11 @@ const decidePartner = (
 
     if (!approved) return ImportRowOutcome.ApprovalFailed;
 
-    await withTransaction(connection, async () => {
-      await transitionPartner(
-        connection,
-        partner,
-        verified ? PartnerState.Verified : PartnerState.VerificationFailed,
-        actor,
-        verified ? TRANSITION_REASON.verifiedUpload : TRANSITION_REASON.verificationFailedUpload,
-        requestId,
-      );
+    const decision = { source: DecisionSource.Import as const, adminId, importId };
 
-      await updateVerificationDecision(connection, partnerId, { adminId, importId, verified });
-
-      if (!verified) return;
-
-      await notifyPartner(connection, partnerId, PartnerNotificationType.Verified);
-
-      await lockForRegistrar(connection, partner, actor, requestId);
-    });
+    await withTransaction(connection, () =>
+      verified ? verifyPartner(connection, partner, actor, decision, requestId) : failPartner(connection, partner, actor, decision, requestId),
+    );
 
     return verified ? ImportRowOutcome.Accepted : ImportRowOutcome.Rejected;
   });

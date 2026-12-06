@@ -8,4 +8,5 @@ export const LOCK_KEY_PREFIX = {
   partner: 'partner',
   recruiter: 'recruiter',
   admin: 'admin',
+  trainer: 'trainer',
 };

@@ -5,6 +5,7 @@ export enum ActorRole {
   Partner = 'partner',
   Admin = 'admin',
   Recruiter = 'recruiter',
+  Trainer = 'trainer',
 }
 
 export interface Actor {

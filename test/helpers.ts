@@ -9,6 +9,8 @@ import { CookingFrequency } from '../src/service/partner/interface.js';
 
 const TABLES = [
   'audit_logs',
+  'partner_notes',
+  'partner_assessments',
   'password_reset_tokens',
   'partner_notifications',
   'verification_import_rows',
@@ -19,12 +21,13 @@ const TABLES = [
   'partner_state_history',
   'partners',
   'recruiters',
+  'trainers',
   'admins',
 ];
 
 export const ADMIN_EMAIL = 'admin@example.com';
 
-export const COOKIE = { partner: 'partner_session', admin: 'admin_session', recruiter: 'recruiter_session' };
+export const COOKIE = { partner: 'partner_session', admin: 'admin_session', recruiter: 'recruiter_session', trainer: 'trainer_session' };
 
 export const DEFAULT_PRIMARY_PHONE = '+95 9876 0000';
 
@@ -196,4 +199,22 @@ export const createVerifiedPartner = async (
   if (imported.json().counts.accepted !== 1) throw new Error(`Verification failed: ${imported.body}`);
 
   return created.json().partner.id;
+};
+
+export const createTrainerAccount = async (
+  app: App,
+  admin: Record<string, string>,
+  email = 'tina@uc.sg',
+  country = 'Singapore',
+): Promise<{ id: string; cookie: Record<string, string>; temporaryPassword: string }> => {
+  const created = await api(app, { method: 'POST', url: '/api/admin/trainers', cookie: admin, payload: { email, name: `Trainer ${email}`, country } });
+
+  if (created.statusCode !== 201) throw new Error(`Trainer creation failed: ${created.body}`);
+
+  const { trainer, temporaryPassword } = created.json();
+  const login = await api(app, { method: 'POST', url: '/api/trainer/auth/login', payload: { email, password: temporaryPassword } });
+
+  if (login.statusCode !== 200) throw new Error(`Trainer login failed: ${login.body}`);
+
+  return { id: trainer.id, cookie: { [COOKIE.trainer]: cookieOf(login, COOKIE.trainer) }, temporaryPassword };
 };

@@ -43,6 +43,8 @@ export const VERIFIED_STATES: PartnerState[] = [PartnerState.Verified, PartnerSt
 export const TRANSITION_REASON = {
   verifiedUpload: 'verified_upload',
   verificationFailedUpload: 'verification_failed_upload',
+  verifiedByTrainer: 'verified_by_trainer',
+  assessmentFailed: 'assessment_failed',
   placementSaved: 'placement_saved',
   markedJoined: 'marked_joined',
 };

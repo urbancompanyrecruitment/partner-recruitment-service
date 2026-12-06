@@ -4,6 +4,7 @@ export const SESSION_COOKIE: Record<ActorRole, string> = {
   [ActorRole.Partner]: 'partner_session',
   [ActorRole.Admin]: 'admin_session',
   [ActorRole.Recruiter]: 'recruiter_session',
+  [ActorRole.Trainer]: 'trainer_session',
 };
 
 const HOUR_SECONDS = 60 * 60;
@@ -14,6 +15,7 @@ export const SESSION_MAX_AGE_SECONDS: Record<ActorRole, number> = {
   [ActorRole.Partner]: 30 * DAY_SECONDS,
   [ActorRole.Admin]: 12 * HOUR_SECONDS,
   [ActorRole.Recruiter]: 7 * DAY_SECONDS,
+  [ActorRole.Trainer]: 7 * DAY_SECONDS,
 };
 
 export const JWT_ALGORITHM = 'HS256';

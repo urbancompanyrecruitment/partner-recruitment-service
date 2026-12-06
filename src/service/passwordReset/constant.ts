@@ -23,6 +23,7 @@ export const RESET_PASSWORD_RATE_LIMIT = { max: 10, timeWindow: '15 minutes' };
 export const RESET_PAGE_PATH: Record<PasswordResetAccountType, string> = {
   [PasswordResetAccountType.Recruiter]: '/recruiter/reset-password',
   [PasswordResetAccountType.Admin]: '/admin/reset-password',
+  [PasswordResetAccountType.Trainer]: '/trainer/reset-password',
 };
 
 export const RESET_MAIL_APP_NAME = 'TalentLink';

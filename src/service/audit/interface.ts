@@ -2,6 +2,7 @@ export enum ActorType {
   Partner = 'partner',
   Admin = 'admin',
   Recruiter = 'recruiter',
+  Trainer = 'trainer',
   System = 'system',
 }
 
@@ -9,6 +10,7 @@ export enum AuditEntityType {
   Partner = 'partner',
   Recruiter = 'recruiter',
   Admin = 'admin',
+  Trainer = 'trainer',
   Import = 'import',
   Lock = 'lock',
   Booking = 'booking',
@@ -49,6 +51,14 @@ export enum AuditAction {
   AdminStatusChanged = 'admin.status_changed',
   AdminPasswordChanged = 'admin.password_changed',
   AdminPasswordReset = 'admin.password_reset',
+  TrainerCreated = 'trainer.created',
+  TrainerStatusChanged = 'trainer.status_changed',
+  TrainerLoggedIn = 'trainer.logged_in',
+  TrainerPasswordChanged = 'trainer.password_changed',
+  TrainerPasswordReset = 'trainer.password_reset',
+  TrainerAssigned = 'partner.trainer_assigned',
+  AssessmentRecorded = 'partner.assessment_recorded',
+  NoteAdded = 'partner.note_added',
   PasswordResetRequested = 'password_reset.requested',
   PasswordResetCompleted = 'password_reset.completed',
 }

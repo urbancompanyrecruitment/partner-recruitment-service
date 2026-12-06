@@ -1,6 +1,6 @@
-export { HUB_NAME_MAX_LENGTH, PARTNER_SELECT, TRANSITION_REASON, VERIFIED_STATES } from './constant.js';
-export { CookingFrequency, PartnerCountry, PartnerStage, PartnerState, RecruitmentSource } from './interface.js';
-export type { PartnerListFilters, PartnerRow, PartnerView, SignUpResult, TransitionActor } from './interface.js';
+export { HUB_NAME_MAX_LENGTH, PARTNER_SELECT, SEARCH_WILDCARD, TRANSITION_REASON, VERIFIED_STATES } from './constant.js';
+export { CookingFrequency, DecisionSource, PartnerCountry, PartnerStage, PartnerState, RecruitmentSource } from './interface.js';
+export type { PartnerListFilters, PartnerRow, PartnerView, SignUpResult, TransitionActor, VerificationDecision } from './interface.js';
 export { writeHub } from './hub.js';
 export { approveLead, syncLead } from './onboarding.js';
 export {
@@ -8,6 +8,7 @@ export {
   findPartnerIdByChecksum,
   findPartnersByIds,
   listPartners,
+  updateAssignedTrainer,
   updateSingaporePhone,
   updateVerificationDecision,
 } from './repository.js';

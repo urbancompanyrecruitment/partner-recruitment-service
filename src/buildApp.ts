@@ -15,6 +15,8 @@ import { lockCronRoutes, lockPartnerRoutes, lockRoutes } from './service/lock/in
 import { notificationRoutes } from './service/notification/index.js';
 import { partnerRoutes } from './service/partner/index.js';
 import { recruiterRoutes } from './service/recruiter/index.js';
+import { trainerCandidateRoutes } from './service/assessment/index.js';
+import { trainerRoutes } from './service/trainer/index.js';
 import { API_PREFIX, HEALTHCHECK_PATH } from './constant.js';
 
 const toValidationError = (error: ZodError): AppError =>
@@ -67,6 +69,10 @@ export const buildApp = async (app = Fastify(fastifyOptions())) => {
       await api.register(lockPartnerRoutes);
 
       await api.register(lockCronRoutes);
+
+      await api.register(trainerRoutes);
+
+      await api.register(trainerCandidateRoutes);
 
       await api.register(adminAuthRoutes);
 

@@ -6,6 +6,7 @@ import type { forgotPasswordSchema, resetPasswordSchema } from './schema.js';
 export enum PasswordResetAccountType {
   Recruiter = 'recruiter',
   Admin = 'admin',
+  Trainer = 'trainer',
 }
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;

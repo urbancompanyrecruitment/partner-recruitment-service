@@ -11,6 +11,7 @@ import { dayjs } from '../../common/time.js';
 import { findAdminByEmail, updateAdminPasswordHash } from '../admin/repository.js';
 import { ActorType, AuditAction, AuditEntityType, recordAudit } from '../audit/index.js';
 import { findRecruiterByEmail, updateRecruiterPasswordHash } from '../recruiter/repository.js';
+import { findTrainerByEmail, updateTrainerPasswordHash } from '../trainer/repository.js';
 import {
   RESET_MAIL_APP_NAME,
   RESET_MAIL_SUBJECT,
@@ -40,6 +41,13 @@ const ACCOUNT_STORE: Record<PasswordResetAccountType, ResettableAccountStore> = 
     lockKey: lockKey.admin,
     findByEmail: findAdminByEmail,
     updatePasswordHash: updateAdminPasswordHash,
+  },
+  [PasswordResetAccountType.Trainer]: {
+    actorType: ActorType.Trainer,
+    entityType: AuditEntityType.Trainer,
+    lockKey: lockKey.trainer,
+    findByEmail: findTrainerByEmail,
+    updatePasswordHash: updateTrainerPasswordHash,
   },
 };
 

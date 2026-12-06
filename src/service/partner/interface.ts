@@ -83,6 +83,8 @@ export interface PartnerRow {
   verified_at: string | null;
   verified_by_admin_id: string | null;
   verification_import_id: string | null;
+  verified_by_trainer_id: string | null;
+  assigned_trainer_id: string | null;
   hub_name: string | null;
   hub_updated_at: string | null;
   sheet_synced_at: string | null;
@@ -165,11 +167,12 @@ export interface PartnerListFilters {
   q?: string;
 }
 
-export interface VerificationDecision {
-  adminId: string;
-  importId: string;
-  verified: boolean;
+export enum DecisionSource {
+  Import = 'import',
+  Trainer = 'trainer',
 }
+
+export type VerificationDecision = { source: DecisionSource.Import; adminId: string; importId: string } | { source: DecisionSource.Trainer; trainerId: string };
 
 export interface SqlClause {
   sql: string;
