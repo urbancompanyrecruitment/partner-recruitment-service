@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
 import type { Actor } from '../../common/auth/index.js';
 import { assertNotLocked, nextLoginFailure } from '../../common/auth/lockout.js';
 import { piiChecksum } from '../../common/crypto/pii.js';
@@ -142,9 +143,12 @@ export const signUp = async (input: SignUpInput, registrar: Actor | undefined, r
     return { partner: toPartnerView(partner, true), slot: interview?.slot };
   });
 
-  syncPartnerToSheet(partnerId).catch((error: Error) => {
-    logger.error({ method: 'signUp', partnerId, message: 'Sheet sync failed after sign-up', error: error?.message || error?.stack });
-  });
+  // Vercel freezes the function once the response is sent; waitUntil keeps it alive until the sheet call ends (no-op elsewhere).
+  waitUntil(
+    syncPartnerToSheet(partnerId).catch((error: Error) => {
+      logger.error({ method: 'signUp', partnerId, message: 'Sheet sync failed after sign-up', error: error?.message || error?.stack });
+    }),
+  );
 
   return result;
 };

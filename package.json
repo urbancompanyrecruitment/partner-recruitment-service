@@ -25,6 +25,7 @@
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^10.2.7",
+    "@vercel/functions": "^3.12.1",
     "argon2": "^0.45.2",
     "dayjs": "^1.11.23",
     "fastify": "^5.12.8",
