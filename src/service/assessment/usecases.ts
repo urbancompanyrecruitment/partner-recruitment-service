@@ -6,7 +6,7 @@ import { lockKey, withCriticalSection } from '../../common/lock/index.js';
 import { logger } from '../../common/logger.js';
 import { dayjs, toIsoDateTime } from '../../common/time.js';
 import { ActorType, AuditAction, AuditEntityType, recordAudit } from '../audit/index.js';
-import { DEFAULT_SLOT_TIME_ZONE, INTERVIEW_CENTRES, SLOT_ID_SEPARATOR } from '../interview/index.js';
+import { DEFAULT_SLOT_TIME_ZONE, INTERVIEW_CENTRES, SLOT_DATE_FORMAT, SLOT_TIME_FORMAT } from '../interview/index.js';
 import {
   approveLead,
   DecisionSource,
@@ -40,6 +40,7 @@ import {
   type NoteInput,
   type NoteView,
   type RecordAssessmentInput,
+  type TrackedCandidate,
   type TrainerRef,
 } from './interface.js';
 import { insertAssessment, insertNote, listAssessmentRows, listCandidateRows, listNoteRows } from './repository.js';
@@ -81,14 +82,21 @@ const toCandidateViews = async (db: Queryable, rows: PartnerRow[], withContactDe
     rows.map(row => row.id),
   );
 
+  const assessmentsByPartner = assessments.reduce(
+    (byPartner, assessment) => byPartner.set(assessment.partner_id, [...(byPartner.get(assessment.partner_id) ?? []), assessment]),
+    new Map<string, AssessmentRow[]>(),
+  );
+
   return rows.map(row => {
-    const own = assessments.filter(assessment => assessment.partner_id === row.id);
+    const own = assessmentsByPartner.get(row.id) ?? [];
+    // failPartner also stamps the deciding trainer / import, so "verified by" is only shown once the partner is verified.
+    const isVerified = Boolean(row.verified_at);
 
     return {
       ...toPartnerView(row, withContactDetails),
       assignedTrainer: toTrainerRef(trainers, row.assigned_trainer_id),
-      verifiedByTrainer: toTrainerRef(trainers, row.verified_by_trainer_id),
-      verifiedByUpload: Boolean(row.verification_import_id),
+      verifiedByTrainer: isVerified ? toTrainerRef(trainers, row.verified_by_trainer_id) : undefined,
+      verifiedByUpload: isVerified && Boolean(row.verification_import_id),
       assessments: own.map(assessment => toAssessmentView(assessment, trainers)),
       progress: deriveProgress(row, own),
     };
@@ -112,29 +120,35 @@ const requireAssignedSignedUp = (partner: PartnerRow, trainer: TrainerRow): void
 
 const trainerActor = (trainer: TrainerRow) => ({ actorType: ActorType.Trainer, actorId: trainer.id });
 
-export const listTrainerCandidates = async (trainer: TrainerRow, filters: CandidateFiltersInput): Promise<CandidateView[]> => {
+const listTrainerCandidateRows = async (trainer: TrainerRow, filters: CandidateFiltersInput): Promise<TrackedCandidate[]> => {
   const { progress, ...rowFilters } = filters;
   const rows = await listCandidateRows(pool, { ...rowFilters, country: trainer.country });
   const candidates = await toCandidateViews(pool, rows, false);
+  const tracked = rows.map((row, index) => ({ row, candidate: candidates[index] }));
 
-  return progress ? candidates.filter(candidate => candidate.progress === progress) : candidates;
+  return progress ? tracked.filter(({ candidate }) => candidate.progress === progress) : tracked;
 };
+
+export const listTrainerCandidates = async (trainer: TrainerRow, filters: CandidateFiltersInput): Promise<CandidateView[]> =>
+  (await listTrainerCandidateRows(trainer, filters)).map(({ candidate }) => candidate);
 
 const formatInCentreTime = (isoDateTime: string, cityKey: string | undefined): string =>
   dayjs(isoDateTime)
     .tz(INTERVIEW_CENTRES.find(centre => centre.key === cityKey)?.timeZone ?? DEFAULT_SLOT_TIME_ZONE)
     .format(TRACKER_TIME_FORMAT);
 
-const toTrackerRow = (candidate: CandidateView): unknown[] => {
-  const [cityKey, date, time] = candidate.slotId?.split(SLOT_ID_SEPARATOR) ?? [];
+const toTrackerRow = ({ row, candidate }: TrackedCandidate): unknown[] => {
+  const cityKey = row.booking_city_key ?? undefined;
+  // booking_starts_at is the centre's wall-clock time, so it is formatted as is.
+  const slotStart = row.booking_starts_at ? dayjs(row.booking_starts_at) : undefined;
 
   return [
     candidate.id,
     candidate.name,
     candidate.country,
     INTERVIEW_CENTRES.find(centre => centre.key === cityKey)?.name ?? '',
-    date ?? '',
-    time ?? '',
+    slotStart?.format(SLOT_DATE_FORMAT) ?? '',
+    slotStart?.format(SLOT_TIME_FORMAT) ?? '',
     candidate.assignedTrainer?.name ?? '',
     ...ASSESSMENT_STAGES.flatMap(stage => {
       const assessment = candidate.assessments.find(item => item.stage === stage);
@@ -150,7 +164,7 @@ const toTrackerRow = (candidate: CandidateView): unknown[] => {
 };
 
 export const exportTrainerCandidates = async (trainer: TrainerRow, filters: CandidateFiltersInput, requestId: string): Promise<string> => {
-  const candidates = await listTrainerCandidates(trainer, filters);
+  const candidates = await listTrainerCandidateRows(trainer, filters);
 
   await recordAudit(pool, {
     ...trainerActor(trainer),
@@ -175,8 +189,9 @@ const listNotes = async (db: Queryable, partnerId: string): Promise<NoteView[]> 
   }));
 };
 
-const toProfile = async (db: Queryable, partner: PartnerRow): Promise<CandidateProfile> => {
-  const [candidate] = await toCandidateViews(db, [partner], true);
+// Phones are decrypted only on the audited profile read; the write endpoints return the profile without them.
+const toProfile = async (db: Queryable, partner: PartnerRow, withContactDetails: boolean): Promise<CandidateProfile> => {
+  const [candidate] = await toCandidateViews(db, [partner], withContactDetails);
 
   return { ...candidate, notes: await listNotes(db, partner.id) };
 };
@@ -192,7 +207,7 @@ export const getTrainerCandidate = async (trainer: TrainerRow, partnerId: string
     requestId,
   });
 
-  return toProfile(pool, partner);
+  return toProfile(pool, partner, true);
 };
 
 // Stages go L1 → L2 → L3, each recorded once by the assigned trainer; a failed stage ends the application (verification_failed).
@@ -243,7 +258,7 @@ export const recordAssessment = (
       key_3_value: input.result,
     });
 
-    return toProfile(connection, await requirePartnerRow(connection, partnerId));
+    return toProfile(connection, await requirePartnerRow(connection, partnerId), false);
   });
 
 export const confirmVerified = (trainer: TrainerRow, partnerId: string, requestId: string): Promise<CandidateProfile> =>
@@ -257,17 +272,16 @@ export const confirmVerified = (trainer: TrainerRow, partnerId: string, requestI
     if (!ASSESSMENT_STAGES.every(stage => isPassed(assessments, stage))) throw new AppError(ErrorCode.AssessmentsIncomplete);
 
     const actor = trainerActor(trainer);
-    const approved = await approveLead(connection, partner, actor, requestId);
 
-    if (!approved) throw new AppError(ErrorCode.InternalError, { reason: 'lead_approval_failed' });
+    await withTransaction(connection, async () => {
+      await approveLead(connection, partner, actor, requestId);
 
-    await withTransaction(connection, () =>
-      verifyPartner(connection, partner, actor, { source: DecisionSource.Trainer, trainerId: trainer.id }, requestId),
-    );
+      await verifyPartner(connection, partner, actor, { source: DecisionSource.Trainer, trainerId: trainer.id }, requestId);
+    });
 
     logger.info({ method: 'confirmVerified', partnerId, key_1: 'trainer_id', key_1_value: trainer.id });
 
-    return toProfile(connection, await requirePartnerRow(connection, partnerId));
+    return toProfile(connection, await requirePartnerRow(connection, partnerId), false);
   });
 
 export const addNote = async (trainer: TrainerRow, partnerId: string, input: NoteInput, requestId: string): Promise<NoteView[]> => {
@@ -307,7 +321,7 @@ export const assignTrainer = (partnerId: string, trainerId: string | null, admin
 
       if (!trainer) throw new AppError(ErrorCode.NotFound, { trainerId });
 
-      if (trainer.status !== TrainerStatus.Active) throw new AppError(ErrorCode.TrainerSuspended);
+      if (trainer.status !== TrainerStatus.Active) throw new AppError(ErrorCode.TrainerNotActive, { trainerId });
 
       if (trainer.country !== partner.current_country) throw new AppError(ErrorCode.TrainerAreaMismatch);
     }

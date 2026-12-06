@@ -135,7 +135,7 @@ export const findPartnerSlot = async (db: Queryable, partnerId: string): Promise
   };
 };
 
-export { ALL_COUNTRIES, DEFAULT_SLOT_TIME_ZONE, INTERVIEW_CENTRES, SLOT_ID_SEPARATOR } from './constant.js';
+export { ALL_COUNTRIES, DEFAULT_SLOT_TIME_ZONE, INTERVIEW_CENTRES, SLOT_DATE_FORMAT, SLOT_TIME_FORMAT } from './constant.js';
 export { SlotRowOutcome } from './interface.js';
 export type {
   BookableSlot,

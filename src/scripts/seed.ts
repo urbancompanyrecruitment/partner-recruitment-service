@@ -28,6 +28,8 @@ import {
 const TABLES = [
   'audit_logs',
   'password_reset_tokens',
+  'partner_notes',
+  'partner_assessments',
   'partner_notifications',
   'verification_import_rows',
   'verification_imports',
@@ -37,6 +39,7 @@ const TABLES = [
   'partner_state_history',
   'partners',
   'recruiters',
+  'trainers',
   'admins',
 ];
 

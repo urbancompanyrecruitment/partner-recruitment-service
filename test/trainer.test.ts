@@ -157,7 +157,7 @@ describe('trainer flow', () => {
 
     await api(app, { method: 'PUT', url: `/api/admin/trainers/${tina.id}/status`, cookie: admin, payload: { status: 'suspended' } });
 
-    expect((await assign(singaporeId, tina.id)).json().error.code).toBe('TRAINER_SUSPENDED');
+    expect((await assign(singaporeId, tina.id)).json().error.code).toBe('TRAINER_NOT_ACTIVE');
 
     await importVerification(app, admin, [[MYANMAR_PHONE, 'true']]);
 
@@ -199,6 +199,8 @@ describe('trainer flow', () => {
     const failed = await record(app, tina.cookie, singaporeId, 'l2', 'failed', 'Missed corners');
 
     expect(failed.json()).toMatchObject({ state: 'verification_failed', progress: 'failed' });
+    expect(failed.json().verifiedByTrainer).toBeUndefined();
+    expect(failed.json().primaryPhone).toBeUndefined();
 
     expect((await record(app, tina.cookie, singaporeId, 'l3', 'passed')).json().error.code).toBe('INVALID_TRANSITION');
 

@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { PartnerView } from '../partner/index.js';
+import type { PartnerRow, PartnerView } from '../partner/index.js';
 import type { assignTrainerSchema, candidateFiltersSchema, noteSchema, recordAssessmentSchema } from './schema.js';
 
 export enum AssessmentStage {
@@ -88,6 +88,11 @@ export interface CandidateView extends PartnerView {
 
 export interface CandidateProfile extends CandidateView {
   notes: NoteView[];
+}
+
+export interface TrackedCandidate {
+  row: PartnerRow;
+  candidate: CandidateView;
 }
 
 export interface CandidateRowFilters {

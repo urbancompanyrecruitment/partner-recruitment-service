@@ -33,6 +33,7 @@ export enum ErrorCode {
   RecruiterNotActive = 'RECRUITER_NOT_ACTIVE',
   AdminSuspended = 'ADMIN_SUSPENDED',
   TrainerSuspended = 'TRAINER_SUSPENDED',
+  TrainerNotActive = 'TRAINER_NOT_ACTIVE',
   TrainerAreaMismatch = 'TRAINER_AREA_MISMATCH',
   NotAssignedTrainer = 'NOT_ASSIGNED_TRAINER',
   AssessmentOutOfOrder = 'ASSESSMENT_OUT_OF_ORDER',
